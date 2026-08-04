@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스마트 엑셀 차트 분석기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy-900:#0E1830;
+  --navy-800:#152449;
+  --navy-700:#1E3363;
+  --navy-600:#2A4680;
+  --navy-050:#EEF1F8;
+  --bg:#F4F6FB;
+  --card:#FFFFFF;
+  --border:#E2E7F1;
+  --text-main:#1B2436;
+  --text-sub:#5C6478;
+  --text-mute:#8C93A6;
+  --amber:#E8A33D;
+  --amber-dark:#C9862A;
+  --teal:#17B8A6;
+  --danger:#E0575B;
+  --radius:14px;
+  --shadow:0 4px 20px rgba(14,24,48,0.08);
+  --shadow-sm:0 2px 8px rgba(14,24,48,0.06);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:'Noto Sans KR', -apple-system, sans-serif;
+  background:var(--bg);
+  color:var(--text-main);
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:'Roboto Mono', monospace; font-variant-numeric:tabular-nums;}
+button, select, input{font-family:inherit;}
+:focus-visible{outline:2px solid var(--amber); outline-offset:2px;}
+
+/* ---------- Header ---------- */
+.topbar{background:linear-gradient(135deg, var(--navy-900), var(--navy-700)); color:#fff; position:relative;}
+.topbar-inner{max-width:1400px; margin:0 auto; padding:20px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;}
+.brand{display:flex; align-items:center; gap:14px;}
+.brand-mark{
+  width:44px; height:44px; border-radius:12px;
+  background:linear-gradient(135deg, var(--amber), var(--amber-dark));
+  color:var(--navy-900); font-weight:900; font-size:16px;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Roboto Mono', monospace; letter-spacing:-1px;
+  box-shadow:0 4px 12px rgba(232,163,61,0.35);
+}
+.brand-text h1{font-size:19px; margin:0; font-weight:700; letter-spacing:-0.3px;}
+.brand-text p{font-size:12.5px; margin:2px 0 0; color:#B7C2DE;}
+.topbar-meta{display:flex; align-items:center; gap:14px; font-size:13px; color:#DCE3F5;}
+#fileNameLabel{font-family:'Roboto Mono', monospace; background:rgba(255,255,255,0.08); padding:6px 12px; border-radius:8px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.pulse-bar{height:3px; background:linear-gradient(90deg, var(--amber), var(--teal), var(--amber)); background-size:200% 100%; animation:pulse 6s linear infinite;}
+@keyframes pulse{0%{background-position:0% 0;}100%{background-position:200% 0;}}
+@media (prefers-reduced-motion: reduce){.pulse-bar{animation:none;}}
+
+/* ---------- Buttons ---------- */
+.btn-primary{background:var(--amber); color:var(--navy-900); border:none; font-weight:700; padding:12px 22px; border-radius:10px; cursor:pointer; font-size:14px; transition:transform .15s ease, box-shadow .15s ease;}
+.btn-primary:hover{transform:translateY(-1px); box-shadow:0 6px 16px rgba(232,163,61,0.35);}
+.btn-ghost{background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.25); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px;}
+.btn-ghost:hover{background:rgba(255,255,255,0.18);}
+.btn-outline{background:#fff; color:var(--navy-700); border:1.5px solid var(--navy-700); padding:10px 16px; border-radius:10px; cursor:pointer; font-size:13.5px; font-weight:500; margin-top:8px; transition:background .15s ease;}
+.btn-outline:hover{background:var(--navy-050);}
+.btn-outline.full{width:100%;}
+
+/* ---------- Layout ---------- */
+.layout{max-width:1400px; margin:0 auto; padding:28px;}
+.upload-section{display:flex; flex-direction:column; gap:16px; align-items:center; padding:40px 0;}
+.dropzone{
+  width:100%; max-width:640px; background:var(--card); border:2px dashed #C3CDE3; border-radius:var(--radius);
+  padding:52px 32px; text-align:center; cursor:pointer; transition:border-color .15s ease, background .15s ease;
+}
+.dropzone.dragover{border-color:var(--amber); background:#FFF9EF;}
+.dz-icon{font-size:34px; color:var(--navy-600); margin-bottom:6px;}
+.dz-title{font-size:16px; font-weight:700; margin:6px 0 4px; color:var(--text-main);}
+.dz-sub{font-size:13px; color:var(--text-mute); margin:0 0 18px;}
+.sheet-select-wrap{display:flex; align-items:center; gap:10px; background:var(--card); padding:12px 18px; border-radius:10px; box-shadow:var(--shadow-sm); font-size:13.5px;}
+.sheet-select-wrap select{padding:6px 10px; border-radius:6px; border:1px solid var(--border);}
+
+.workspace{display:grid; grid-template-columns:300px 1fr; gap:24px; align-items:start;}
+.sidebar{display:flex; flex-direction:column; gap:20px; position:sticky; top:20px;}
+.control-card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow-sm); padding:20px; border:1px solid var(--border);}
+.control-card h2{font-size:14px; margin:0 0 14px; color:var(--navy-800); font-weight:700; letter-spacing:-0.2px;}
+.field{margin-bottom:14px;}
+.field label{display:block; font-size:12.5px; color:var(--text-sub); margin-bottom:6px; font-weight:500;}
+.field select{width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:#fff; font-size:13.5px; color:var(--text-main); cursor:pointer;}
+.field select:focus{border-color:var(--navy-600);}
+.col-info-list{max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;}
+.col-info-item{display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:8px 10px; background:var(--navy-050); border-radius:8px;}
+.col-info-item .ci-name{font-weight:500; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:120px;}
+.ci-tag{font-size:10.5px; padding:2px 7px; border-radius:20px; font-weight:700; letter-spacing:0.2px;}
+.ci-tag.numeric{background:#E4F7F4; color:#0E8B7C;}
+.ci-tag.text{background:#EFE9FB; color:#6A4FC0;}
+.ci-missing{color:var(--text-mute); font-family:'Roboto Mono',monospace; font-size:11px;}
+
+.main-col{display:flex; flex-direction:column; gap:22px;}
+.dashboard-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:14px;}
+.dash-card{background:var(--card); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow-sm); border:1px solid var(--border); border-left:4px solid var(--navy-700);}
+.dash-card.accent-amber{border-left-color:var(--amber);}
+.dash-card.accent-teal{border-left-color:var(--teal);}
+.dash-card .dc-label{font-size:12px; color:var(--text-sub); margin-bottom:6px; font-weight:500;}
+.dash-card .dc-value{font-family:'Roboto Mono', monospace; font-size:24px; font-weight:700; color:var(--navy-900);}
+.dash-card .dc-sub{font-size:11px; color:var(--text-mute); margin-top:4px;}
+
+.panel{background:var(--card); border-radius:var(--radius); padding:22px; box-shadow:var(--shadow-sm); border:1px solid var(--border);}
+.panel-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:6px;}
+.panel-head h2{font-size:15.5px; margin:0; color:var(--navy-800); font-weight:700;}
+.panel-sub{font-size:12px; color:var(--text-mute);}
+.chart-wrap{position:relative; height:380px;}
+.chart-note{font-size:12px; color:var(--text-mute); margin:10px 0 0;}
+
+.stats-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px;}
+.stat-card{background:var(--navy-050); border-radius:10px; padding:14px 16px;}
+.stat-card .sc-label{font-size:11.5px; color:var(--text-sub); font-weight:500; margin-bottom:6px;}
+.stat-card .sc-value{font-family:'Roboto Mono', monospace; font-size:18px; font-weight:700; color:var(--navy-900);}
+
+.table-wrap{overflow-x:auto; max-height:420px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;}
+table{width:100%; border-collapse:collapse; font-size:13px;}
+thead th{position:sticky; top:0; background:var(--navy-800); color:#fff; text-align:left; padding:10px 14px; font-weight:600; font-size:12.5px; z-index:1;}
+tbody td{padding:9px 14px; border-bottom:1px solid var(--border); font-family:'Roboto Mono', monospace; font-size:12.5px; color:var(--text-main);}
+tbody td:first-child{font-family:'Noto Sans KR', sans-serif; font-weight:500;}
+tbody tr:nth-child(even){background:#FAFBFE;}
+tbody tr:hover{background:var(--navy-050);}
+
+.toast{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--navy-900); color:#fff; padding:12px 20px; border-radius:10px; font-size:13.5px; box-shadow:var(--shadow); z-index:50;}
+
+@media (max-width:960px){
+  .workspace{grid-template-columns:1fr;}
+  .sidebar{position:static;}
+}
+@media (max-width:520px){
+  .layout{padding:16px;}
+  .dropzone{padding:36px 18px;}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">SX</span>
+      <div class="brand-text">
+        <h1>스마트 엑셀 차트 분석기</h1>
+        <p>엑셀을 업로드하면 통계와 차트를 자동으로 구성합니다</p>
+      </div>
+    </div>
+    <div class="topbar-meta" id="fileMetaBar" hidden>
+      <span id="fileNameLabel"></span>
+      <button id="resetBtn" class="btn-ghost" type="button">새 파일 업로드</button>
+    </div>
+  </div>
+  <div class="pulse-bar"></div>
+</header>
+
+<main class="layout">
+  <section id="uploadSection" class="upload-section">
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="엑셀 파일 업로드">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+      <div class="dz-icon">&#8683;</div>
+      <p class="dz-title">엑셀 파일을 여기에 끌어다 놓거나 클릭해서 선택하세요</p>
+      <p class="dz-sub">.xlsx &middot; .xls &middot; .csv 지원</p>
+      <button class="btn-primary" id="browseBtn" type="button">파일 선택</button>
+    </div>
+    <div id="sheetSelectWrap" class="sheet-select-wrap" hidden>
+      <label for="sheetSelect">시트 선택</label>
+      <select id="sheetSelect"></select>
+    </div>
+  </section>
+
+  <section id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <div class="control-card">
+        <h2>축 &amp; 차트 설정</h2>
+        <div class="field">
+          <label for="xAxisSelect">X축 (그룹 기준 컬럼)</label>
+          <select id="xAxisSelect"></select>
+        </div>
+        <div class="field">
+          <label for="yAxisSelect">Y축 (숫자형 컬럼)</label>
+          <select id="yAxisSelect"></select>
+        </div>
+        <div class="field">
+          <label for="chartTypeSelect">차트 종류</label>
+          <select id="chartTypeSelect">
+            <option value="bar">막대형</option>
+            <option value="hbar">가로 막대형</option>
+            <option value="line">선형</option>
+            <option value="area">영역형</option>
+            <option value="pie">파이형</option>
+            <option value="doughnut">도넛형</option>
+            <option value="radar">레이더형</option>
+            <option value="polarArea">극좌표형</option>
+            <option value="scatter">산점도</option>
+            <option value="bubble">버블형</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="metricSelect">차트 표시 값</label>
+          <select id="metricSelect">
+            <option value="sum">합계</option>
+            <option value="avg">평균</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sortSelect">정렬 기준</label>
+          <select id="sortSelect">
+            <option value="sum_desc">합계 내림차순</option>
+            <option value="sum_asc">합계 오름차순</option>
+            <option value="freq_desc">빈도수 내림차순</option>
+            <option value="name">이름순</option>
+          </select>
+        </div>
+        <button id="pngBtn" class="btn-outline full" type="button">차트 PNG로 저장</button>
+        <button id="csvBtn" class="btn-outline full" type="button">집계 데이터 CSV로 저장</button>
+      </div>
+
+      <div class="control-card" id="columnsInfoCard">
+        <h2>컬럼 정보</h2>
+        <div class="col-info-list" id="colInfoList"></div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <section class="dashboard-grid" id="dashboardGrid"></section>
+
+      <section class="panel chart-panel">
+        <div class="panel-head">
+          <h2 id="chartTitle">차트</h2>
+        </div>
+        <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+        <p class="chart-note" id="chartNote"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Y축 통계 지표</h2><span class="panel-sub" id="statsSubLabel"></span></div>
+        <div class="stats-grid" id="statsGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>그룹별 집계 (X축 기준)</h2><span class="panel-sub" id="aggSubLabel"></span></div>
+        <div class="table-wrap">
+          <table id="aggTable">
+            <thead>
+              <tr><th>그룹</th><th>빈도수</th><th>상대도수</th><th>합계</th><th>평균</th></tr>
+            </thead>
+            <tbody id="aggTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ===================== 상태 ===================== */
+  var state = {
+    workbook:null,
+    fileName:'',
+    headers:[],
+    data:[],
+    columnsMeta:[],
+    chart:null,
+    lastGroups:null,
+    lastYCol:null
+  };
+
+  var PALETTE = ['#1E3363','#E8A33D','#17B8A6','#6C63FF','#EF6461','#3B5998','#8AAE92','#C08497','#4A7C9B','#D98E73','#5E548E','#2E8B8B'];
+
+  /* ===================== DOM 참조 ===================== */
+  var $ = function(id){ return document.getElementById(id); };
+  var dropzone = $('dropzone');
+  var fileInput = $('fileInput');
+  var browseBtn = $('browseBtn');
+  var sheetSelectWrap = $('sheetSelectWrap');
+  var sheetSelect = $('sheetSelect');
+  var uploadSection = $('uploadSection');
+  var workspace = $('workspace');
+  var fileMetaBar = $('fileMetaBar');
+  var fileNameLabel = $('fileNameLabel');
+  var resetBtn = $('resetBtn');
+  var xAxisSelect = $('xAxisSelect');
+  var yAxisSelect = $('yAxisSelect');
+  var chartTypeSelect = $('chartTypeSelect');
+  var metricSelect = $('metricSelect');
+  var sortSelect = $('sortSelect');
+  var pngBtn = $('pngBtn');
+  var csvBtn = $('csvBtn');
+  var colInfoList = $('colInfoList');
+  var dashboardGrid = $('dashboardGrid');
+  var chartTitle = $('chartTitle');
+  var chartNote = $('chartNote');
+  var statsGrid = $('statsGrid');
+  var statsSubLabel = $('statsSubLabel');
+  var aggTableBody = $('aggTableBody');
+  var aggSubLabel = $('aggSubLabel');
+  var toastEl = $('toast');
+  var canvasEl = $('mainChart');
+
+  var CHART_TYPE_LABELS = {
+    bar:'막대형', hbar:'가로 막대형', line:'선형', area:'영역형', pie:'파이형',
+    doughnut:'도넛형', radar:'레이더형', polarArea:'극좌표형', scatter:'산점도', bubble:'버블형'
+  };
+
+  /* ===================== 유틸 ===================== */
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function toast(msg, isError){
+    toastEl.textContent = msg;
+    toastEl.style.background = isError ? '#7A1F26' : '#0E1830';
+    toastEl.hidden = false;
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(function(){ toastEl.hidden = true; }, 3200);
+  }
+
+  function parseNumericValue(v){
+    if(v === null || v === undefined || v === '') return null;
+    if(typeof v === 'number') return isFinite(v) ? v : null;
+    if(typeof v === 'string'){
+      var cleaned = v.replace(/,/g,'').replace(/[₩$%\s]/g,'').trim();
+      if(cleaned === '' || cleaned === '-') return null;
+      var num = Number(cleaned);
+      return isFinite(num) ? num : null;
+    }
+    return null;
+  }
+
+  function formatNum(n, decimals){
+    if(n === null || n === undefined || isNaN(n)) return '-';
+    var d = decimals === undefined ? 2 : decimals;
+    var rounded = Number(n.toFixed(d));
+    return rounded.toLocaleString('ko-KR', {maximumFractionDigits:d, minimumFractionDigits:0});
+  }
+
+  function percentile(sortedArr, p){
+    if(sortedArr.length === 1) return sortedArr[0];
+    var idx = (p/100) * (sortedArr.length - 1);
+    var lo = Math.floor(idx), hi = Math.ceil(idx);
+    if(lo === hi) return sortedArr[lo];
+    var frac = idx - lo;
+    return sortedArr[lo] + (sortedArr[hi] - sortedArr[lo]) * frac;
+  }
+
+  /* ===================== 파일 업로드 처리 ===================== */
+  browseBtn.addEventListener('click', function(){ fileInput.click(); });
+  dropzone.addEventListener('click', function(e){
+    if(e.target !== browseBtn) fileInput.click();
+  });
+  dropzone.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+  });
+  ['dragenter','dragover'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){
+      e.preventDefault(); e.stopPropagation();
+      dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave','drop'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){
+      e.preventDefault(); e.stopPropagation();
+      dropzone.classList.remove('dragover');
+    });
+  });
+  dropzone.addEventListener('drop', function(e){
+    var files = e.dataTransfer.files;
+    if(files && files.length) handleFile(files[0]);
+  });
+  fileInput.addEventListener('change', function(e){
+    if(e.target.files && e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file){
+    var validExt = /\.(xlsx|xls|csv)$/i;
+    if(!validExt.test(file.name)){
+      toast('지원하지 않는 파일 형식입니다. (.xlsx, .xls, .csv 만 가능)', true);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onerror = function(){
+      toast('파일을 읽는 중 오류가 발생했습니다.', true);
+    };
+    reader.onload = function(e){
+      try{
+        var data = new Uint8Array(e.target.result);
+        var wb = XLSX.read(data, {type:'array', cellDates:true});
+        if(!wb.SheetNames || wb.SheetNames.length === 0){
+          toast('시트를 찾을 수 없습니다.', true);
+          return;
+        }
+        state.workbook = wb;
+        state.fileName = file.name;
+        fileNameLabel.textContent = file.name;
+        fileMetaBar.hidden = false;
+
+        if(wb.SheetNames.length > 1){
+          sheetSelect.innerHTML = '';
+          wb.SheetNames.forEach(function(name){
+            var opt = document.createElement('option');
+            opt.value = name; opt.textContent = name;
+            sheetSelect.appendChild(opt);
+          });
+          sheetSelectWrap.hidden = false;
+        } else {
+          sheetSelectWrap.hidden = true;
+        }
+        loadSheet(wb.SheetNames[0]);
+      }catch(err){
+        console.error(err);
+        toast('엑셀 파일을 분석하는 중 오류가 발생했습니다. 파일 형식을 확인해주세요.', true);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  sheetSelect.addEventListener('change', function(){
+    loadSheet(sheetSelect.value);
+  });
+
+  resetBtn.addEventListener('click', function(){
+    state = {workbook:null, fileName:'', headers:[], data:[], columnsMeta:[], chart:null, lastGroups:null, lastYCol:null};
+    if(state.chart){ try{ state.chart.destroy(); }catch(e){} }
+    fileInput.value = '';
+    fileMetaBar.hidden = true;
+    sheetSelectWrap.hidden = true;
+    workspace.hidden = true;
+    uploadSection.hidden = false;
+  });
+
+  /* ===================== 시트 로드 & 컬럼 분석 ===================== */
+  function loadSheet(sheetName){
+    try{
+      var ws = state.workbook.Sheets[sheetName];
+      var rows2d = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+      if(!rows2d || rows2d.length === 0){
+        toast('선택한 시트에 데이터가 없습니다.', true);
+        return;
+      }
+      var rawHeaders = rows2d[0] || [];
+      var headers = rawHeaders.map(function(h, i){
+        var v = (h === null || h === undefined) ? '' : String(h).trim();
+        return v === '' ? ('열' + (i+1)) : v;
+      });
+      // 중복 헤더명 처리
+      var seen = {};
+      headers = headers.map(function(h){
+        if(seen[h] === undefined){ seen[h] = 0; return h; }
+        seen[h] += 1;
+        return h + '_' + seen[h];
+      });
+
+      var dataRows = rows2d.slice(1).filter(function(r){
+        return r.some(function(c){ return c !== null && c !== undefined && String(c).trim() !== ''; });
+      });
+
+      var data = dataRows.map(function(r){
+        var obj = {};
+        headers.forEach(function(h, i){
+          obj[h] = r[i] !== undefined ? r[i] : null;
+        });
+        return obj;
+      });
+
+      if(data.length === 0){
+        toast('데이터 행이 없습니다.', true);
+        return;
+      }
+
+      state.headers = headers;
+      state.data = data;
+      buildColumnsMeta();
+      renderColumnsInfo();
+      populateAxisSelectors();
+      renderDashboardOverview(sheetName);
+      workspace.hidden = false;
+      updateAll();
+      toast('총 ' + data.length.toLocaleString('ko-KR') + '행, ' + headers.length + '개 컬럼을 불러왔습니다.');
+    }catch(err){
+      console.error(err);
+      toast('시트를 불러오는 중 오류가 발생했습니다.', true);
+    }
+  }
+
+  function detectColumnType(values){
+    var nonEmpty = values.filter(function(v){ return v !== null && v !== undefined && String(v).trim() !== ''; });
+    if(nonEmpty.length === 0) return 'text';
+    var numericCount = 0;
+    nonEmpty.forEach(function(v){ if(parseNumericValue(v) !== null) numericCount++; });
+    return (numericCount / nonEmpty.length >= 0.6) ? 'numeric' : 'text';
+  }
+
+  function buildColumnsMeta(){
+    state.columnsMeta = state.headers.map(function(h){
+      var values = state.data.map(function(r){ return r[h]; });
+      var missing = values.filter(function(v){ return v === null || v === undefined || String(v).trim() === ''; }).length;
+      var type = detectColumnType(values);
+      var uniqSet = {};
+      values.forEach(function(v){
+        if(v !== null && v !== undefined && String(v).trim() !== '') uniqSet[String(v)] = true;
+      });
+      return {name:h, type:type, missing:missing, unique:Object.keys(uniqSet).length, total:values.length};
+    });
+  }
+
+  function renderColumnsInfo(){
+    colInfoList.innerHTML = '';
+    state.columnsMeta.forEach(function(col){
+      var item = document.createElement('div');
+      item.className = 'col-info-item';
+
+      var nameSpan = document.createElement('span');
+      nameSpan.className = 'ci-name';
+      nameSpan.textContent = col.name;
+      nameSpan.title = col.name;
+
+      var right = document.createElement('span');
+      right.style.display = 'flex';
+      right.style.alignItems = 'center';
+      right.style.gap = '6px';
+
+      var tag = document.createElement('span');
+      tag.className = 'ci-tag ' + (col.type === 'numeric' ? 'numeric' : 'text');
+      tag.textContent = col.type === 'numeric' ? '숫자형' : '텍스트형';
+
+      var missing = document.createElement('span');
+      missing.className = 'ci-missing';
+      missing.textContent = '결측 ' + col.missing;
+
+      right.appendChild(tag);
+      right.appendChild(missing);
+      item.appendChild(nameSpan);
+      item.appendChild(right);
+      colInfoList.appendChild(item);
+    });
+  }
+
+  function populateAxisSelectors(){
+    xAxisSelect.innerHTML = '';
+    state.headers.forEach(function(h){
+      var opt = document.createElement('option');
+      opt.value = h; opt.textContent = h;
+      xAxisSelect.appendChild(opt);
+    });
+
+    var numericCols = state.columnsMeta.filter(function(c){ return c.type === 'numeric'; });
+    yAxisSelect.innerHTML = '';
+    if(numericCols.length === 0){
+      var opt = document.createElement('option');
+      opt.value = ''; opt.textContent = '(숫자형 컬럼 없음)';
+      yAxisSelect.appendChild(opt);
+    } else {
+      numericCols.forEach(function(c){
+        var opt = document.createElement('option');
+        opt.value = c.name; opt.textContent = c.name;
+        yAxisSelect.appendChild(opt);
+      });
+    }
+
+    // 기본값: X축은 텍스트형 우선, Y축은 첫 숫자형
+    var textCol = state.columnsMeta.find(function(c){ return c.type === 'text'; });
+    if(textCol) xAxisSelect.value = textCol.name;
+    if(numericCols.length > 0){
+      var firstNumericNotX = numericCols.find(function(c){ return c.name !== xAxisSelect.value; });
+      yAxisSelect.value = firstNumericNotX ? firstNumericNotX.name : numericCols[0].name;
+    }
+  }
+
+  function renderDashboardOverview(sheetName){
+    var totalRows = state.data.length;
+    var totalCols = state.headers.length;
+    var numericCols = state.columnsMeta.filter(function(c){ return c.type === 'numeric'; }).length;
+    var textCols = totalCols - numericCols;
+    var totalMissing = state.columnsMeta.reduce(function(a,c){ return a + c.missing; }, 0);
+
+    var cards = [
+      {label:'파일명', value: state.fileName, sub: sheetName, accent:''},
+      {label:'총 데이터 행수', value: totalRows.toLocaleString('ko-KR'), sub:'행', accent:'accent-amber'},
+      {label:'총 컬럼 수', value: totalCols.toLocaleString('ko-KR'), sub:'열', accent:''},
+      {label:'숫자형 컬럼', value: numericCols.toLocaleString('ko-KR'), sub:'개', accent:'accent-teal'},
+      {label:'텍스트형 컬럼', value: textCols.toLocaleString('ko-KR'), sub:'개', accent:''},
+      {label:'결측치(빈 셀)', value: totalMissing.toLocaleString('ko-KR'), sub:'개', accent:'accent-amber'}
+    ];
+
+    dashboardGrid.innerHTML = '';
+    cards.forEach(function(c){
+      var card = document.createElement('div');
+      card.className = 'dash-card' + (c.accent ? ' ' + c.accent : '');
+      var label = document.createElement('div');
+      label.className = 'dc-label'; label.textContent = c.label;
+      var value = document.createElement('div');
+      value.className = 'dc-value mono'; value.textContent = c.value;
+      value.style.fontSize = String(c.value).length > 14 ? '13px' : '';
+      var sub = document.createElement('div');
+      sub.className = 'dc-sub'; sub.textContent = c.sub;
+      card.appendChild(label); card.appendChild(value); card.appendChild(sub);
+      dashboardGrid.appendChild(card);
+    });
+  }
+
+  /* ===================== 집계 (X축 그룹 합계/평균) ===================== */
+  function aggregateData(xCol, yCol){
+    var map = {};
+    var order = [];
+    state.data.forEach(function(row){
+      var xValRaw = row[xCol];
+      var xKey = (xValRaw === null || xValRaw === undefined || String(xValRaw).trim() === '') ? '(빈값)' : String(xValRaw).trim();
+      var yNum = parseNumericValue(row[yCol]);
+      if(!map[xKey]){
+        map[xKey] = {label:xKey, sum:0, count:0, validYCount:0};
+        order.push(xKey);
+      }
+      var g = map[xKey];
+      g.count += 1;
+      if(yNum !== null){ g.sum += yNum; g.validYCount += 1; }
+    });
+    var totalRows = state.data.length;
+    return order.map(function(key){
+      var g = map[key];
+      return {
+        label: g.label,
+        count: g.count,
+        sum: g.sum,
+        avg: g.validYCount > 0 ? g.sum / g.validYCount : 0,
+        relFreq: totalRows > 0 ? (g.count / totalRows) * 100 : 0
+      };
+    });
+  }
+
+  function sortGroups(groups, mode){
+    var arr = groups.slice();
+    if(mode === 'sum_desc') arr.sort(function(a,b){ return b.sum - a.sum; });
+    else if(mode === 'sum_asc') arr.sort(function(a,b){ return a.sum - b.sum; });
+    else if(mode === 'freq_desc') arr.sort(function(a,b){ return b.count - a.count; });
+    else if(mode === 'name') arr.sort(function(a,b){ return a.label.localeCompare(b.label, 'ko'); });
+    return arr;
+  }
+
+  /* ===================== 통계 계산 ===================== */
+  function computeStats(nums){
+    var n = nums.length;
+    if(n === 0) return null;
+    var sorted = nums.slice().sort(function(a,b){ return a-b; });
+    var sum = nums.reduce(function(a,b){ return a+b; }, 0);
+    var mean = sum / n;
+    var min = sorted[0], max = sorted[n-1];
+    var median = percentile(sorted, 50);
+    var q1 = percentile(sorted, 25);
+    var q3 = percentile(sorted, 75);
+    var iqr = q3 - q1;
+    var variance = nums.reduce(function(a,b){ return a + Math.pow(b-mean,2); }, 0) / n;
+    var std = Math.sqrt(variance);
+    var cv = mean !== 0 ? (std / Math.abs(mean)) * 100 : null;
+
+    var freqMap = {};
+    nums.forEach(function(v){ freqMap[v] = (freqMap[v] || 0) + 1; });
+    var maxFreq = 0;
+    Object.keys(freqMap).forEach(function(k){ if(freqMap[k] > maxFreq) maxFreq = freqMap[k]; });
+    var modes = [];
+    if(maxFreq > 1){
+      Object.keys(freqMap).forEach(function(k){ if(freqMap[k] === maxFreq) modes.push(Number(k)); });
+      modes.sort(function(a,b){ return a-b; });
+    }
+    return {n:n, sum:sum, mean:mean, min:min, max:max, median:median, q1:q1, q3:q3, iqr:iqr, variance:variance, std:std, cv:cv, modes:modes, maxFreq:maxFreq};
+  }
+
+  function renderStats(yCol){
+    var rawNums = state.data.map(function(r){ return parseNumericValue(r[yCol]); }).filter(function(v){ return v !== null; });
+    var stats = computeStats(rawNums);
+    statsSubLabel.textContent = yCol ? ('선택 컬럼: ' + yCol + ' · 유효 데이터 ' + rawNums.length.toLocaleString('ko-KR') + '건') : '';
+    statsGrid.innerHTML = '';
+    if(!stats){
+      statsGrid.innerHTML = '<p style="color:#8C93A6; font-size:13px;">유효한 숫자 데이터가 없습니다.</p>';
+      return;
+    }
+    var modeText = stats.modes.length === 0 ? '없음'
+      : stats.modes.length > 3 ? (stats.modes.slice(0,3).map(function(m){return formatNum(m);}).join(', ') + ' 외')
+      : stats.modes.map(function(m){ return formatNum(m); }).join(', ');
+
+    var items = [
+      {label:'데이터 개수 (빈도수)', value: stats.n.toLocaleString('ko-KR')},
+      {label:'합계', value: formatNum(stats.sum)},
+      {label:'평균', value: formatNum(stats.mean)},
+      {label:'최댓값', value: formatNum(stats.max)},
+      {label:'최솟값', value: formatNum(stats.min)},
+      {label:'중앙값', value: formatNum(stats.median)},
+      {label:'최빈값', value: modeText},
+      {label:'표준편차', value: formatNum(stats.std)},
+      {label:'분산', value: formatNum(stats.variance)},
+      {label:'제1사분위수 (Q1)', value: formatNum(stats.q1)},
+      {label:'제3사분위수 (Q3)', value: formatNum(stats.q3)},
+      {label:'사분위범위 (IQR)', value: formatNum(stats.iqr)},
+      {label:'변동계수 (CV)', value: stats.cv === null ? '-' : (formatNum(stats.cv) + ' %')}
+    ];
+    items.forEach(function(it){
+      var card = document.createElement('div');
+      card.className = 'stat-card';
+      var l = document.createElement('div'); l.className = 'sc-label'; l.textContent = it.label;
+      var v = document.createElement('div'); v.className = 'sc-value'; v.textContent = it.value;
+      card.appendChild(l); card.appendChild(v);
+      statsGrid.appendChild(card);
+    });
+  }
+
+  /* ===================== 집계 테이블 ===================== */
+  function renderAggTable(groups, xCol, yCol){
+    aggSubLabel.textContent = 'X축: ' + xCol + ' · Y축: ' + yCol + ' · 그룹 ' + groups.length.toLocaleString('ko-KR') + '개';
+    aggTableBody.innerHTML = '';
+    groups.forEach(function(g){
+      var tr = document.createElement('tr');
+      var tdLabel = document.createElement('td'); tdLabel.textContent = g.label;
+      var tdCount = document.createElement('td'); tdCount.textContent = g.count.toLocaleString('ko-KR');
+      var tdRel = document.createElement('td'); tdRel.textContent = formatNum(g.relFreq) + ' %';
+      var tdSum = document.createElement('td'); tdSum.textContent = formatNum(g.sum);
+      var tdAvg = document.createElement('td'); tdAvg.textContent = formatNum(g.avg);
+      tr.appendChild(tdLabel); tr.appendChild(tdCount); tr.appendChild(tdRel); tr.appendChild(tdSum); tr.appendChild(tdAvg);
+      aggTableBody.appendChild(tr);
+    });
+  }
+
+  /* ===================== 차트 렌더링 ===================== */
+  function renderChart(typeKey, labels, values, metricLabel){
+    if(state.chart){
+      state.chart.destroy();
+      state.chart = null;
+    }
+    var chartType = typeKey;
+    var indexAxis = 'x';
+    var fill = false;
+    if(typeKey === 'hbar'){ chartType = 'bar'; indexAxis = 'y'; }
+    if(typeKey === 'area'){ chartType = 'line'; fill = true; }
+
+    var isSliceType = ['pie','doughnut','polarArea'].includes(chartType);
+    var isRadar = chartType === 'radar';
+    var isXY = chartType === 'scatter' || chartType === 'bubble';
+    var colors = labels.map(function(_, i){ return PALETTE[i % PALETTE.length]; });
+
+    var datasets;
+    if(isXY){
+      var points = values.map(function(v, i){
+        return chartType === 'bubble' ? {x:i, y:v, r:9} : {x:i, y:v};
+      });
+      datasets = [{label:metricLabel, data:points, backgroundColor:'rgba(30,51,99,0.65)', borderColor:'#1E3363'}];
+    } else if(isRadar){
+      datasets = [{label:metricLabel, data:values, backgroundColor:'rgba(30,51,99,0.2)', borderColor:'#1E3363', pointBackgroundColor:'#E8A33D', borderWidth:2}];
+    } else if(isSliceType){
+      datasets = [{label:metricLabel, data:values, backgroundColor:colors, borderColor:'#fff', borderWidth:2}];
+    } else {
+      datasets = [{
+        label:metricLabel, data:values,
+        backgroundColor: chartType === 'line' ? 'rgba(30,51,99,0.15)' : '#1E3363',
+        borderColor:'#1E3363', borderWidth:2, tension:0.3, fill:fill,
+        pointBackgroundColor:'#E8A33D', pointRadius: chartType === 'line' ? 3 : 0
+      }];
+    }
+
+    var scales;
+    if(isSliceType || isRadar){
+      scales = {};
+    } else if(isXY){
+      scales = {
+        x: { ticks:{ callback:function(val){ return labels[val] !== undefined ? labels[val] : val; }, font:{family:"'Noto Sans KR', sans-serif"} } },
+        y: { beginAtZero:true, ticks:{font:{family:"'Noto Sans KR', sans-serif"}} }
+      };
+    } else {
+      scales = {
+        x: { ticks:{font:{family:"'Noto Sans KR', sans-serif"}}, },
+        y: { beginAtZero:true, ticks:{font:{family:"'Noto Sans KR', sans-serif"}} }
+      };
+    }
+
+    var config = {
+      type: chartType,
+      data: { labels: isXY ? undefined : labels, datasets: datasets },
+      options: {
+        indexAxis: indexAxis,
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: isSliceType || isXY, labels:{font:{family:"'Noto Sans KR', sans-serif"}} },
+          tooltip: {
+            callbacks: isXY ? {
+              label: function(ctx){ return labels[ctx.dataIndex] + ': ' + formatNum(values[ctx.dataIndex]); }
+            } : {}
+          }
+        },
+        scales: scales
+      }
+    };
+    state.chart = new Chart(canvasEl, config);
+  }
+
+  /* ===================== 전체 업데이트 ===================== */
+  function updateAll(){
+    var xCol = xAxisSelect.value;
+    var yCol = yAxisSelect.value;
+    if(!xCol || !yCol){
+      chartNote.textContent = '숫자형 컬럼이 없어 차트를 생성할 수 없습니다.';
+      return;
+    }
+    var groups = aggregateData(xCol, yCol);
+    groups = sortGroups(groups, sortSelect.value);
+
+    var MAX_CHART_ITEMS = 40;
+    var chartGroups = groups.slice(0, MAX_CHART_ITEMS);
+    if(groups.length > MAX_CHART_ITEMS){
+      chartNote.textContent = '그룹이 ' + groups.length + '개로 많아 차트에는 상위 ' + MAX_CHART_ITEMS + '개만 표시합니다. 전체 목록은 하단 표를 확인하세요.';
+    } else {
+      chartNote.textContent = '';
+    }
+
+    var metric = metricSelect.value;
+    var labels = chartGroups.map(function(g){ return g.label; });
+    var values = chartGroups.map(function(g){ return metric === 'sum' ? g.sum : g.avg; });
+    var metricLabel = yCol + ' (' + (metric === 'sum' ? '합계' : '평균') + ')';
+
+    chartTitle.textContent = xCol + ' 기준 ' + yCol + ' ' + (metric === 'sum' ? '합계' : '평균') + ' — ' + CHART_TYPE_LABELS[chartTypeSelect.value];
+    renderChart(chartTypeSelect.value, labels, values, metricLabel);
+    renderAggTable(groups, xCol, yCol);
+    renderStats(yCol);
+
+    state.lastGroups = groups;
+    state.lastYCol = yCol;
+  }
+
+  [xAxisSelect, yAxisSelect, chartTypeSelect, metricSelect, sortSelect].forEach(function(el){
+    el.addEventListener('change', updateAll);
+  });
+
+  /* ===================== 내보내기 ===================== */
+  pngBtn.addEventListener('click', function(){
+    if(!state.chart){ toast('먼저 차트를 생성해주세요.', true); return; }
+    try{
+      var url = canvasEl.toDataURL('image/png', 1.0);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '차트_' + (xAxisSelect.value || 'chart') + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }catch(err){
+      console.error(err);
+      toast('이미지 저장 중 오류가 발생했습니다.', true);
+    }
+  });
+
+  csvBtn.addEventListener('click', function(){
+    if(!state.lastGroups || state.lastGroups.length === 0){ toast('내보낼 데이터가 없습니다.', true); return; }
+    try{
+      var xCol = xAxisSelect.value, yCol = state.lastYCol;
+      var lines = [['그룹(' + xCol + ')', '빈도수', '상대도수(%)', '합계(' + yCol + ')', '평균(' + yCol + ')'].join(',')];
+      state.lastGroups.forEach(function(g){
+        var row = [
+          '"' + String(g.label).replace(/"/g,'""') + '"',
+          g.count,
+          g.relFreq.toFixed(2),
+          g.sum.toFixed(2),
+          g.avg.toFixed(2)
+        ];
+        lines.push(row.join(','));
+      });
+      var csvContent = '\uFEFF' + lines.join('\r\n');
+      var blob = new Blob([csvContent], {type:'text/csv;charset=utf-8;'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '집계데이터_' + xCol + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    }catch(err){
+      console.error(err);
+      toast('CSV 저장 중 오류가 발생했습니다.', true);
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
